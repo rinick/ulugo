@@ -1,5 +1,48 @@
 import {describe, expect, it} from 'vitest';
-import {intensityChartScale, makeIntensityAreaPath} from './CommentsPanel';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import type {AnalysisChartPoint} from '@ulugo/analysis-core';
+import '../localization/i18n';
+import {CommentsPanel, intensityChartScale, makeIntensityAreaPath} from './CommentsPanel';
+
+describe('CommentsPanel chart visibility', () => {
+  it.each([
+    {showScore: false, showPointLoss: true},
+    {showScore: true, showPointLoss: true},
+    {showScore: true, showPointLoss: false},
+    {showScore: false, showPointLoss: false},
+  ])('renders score=$showScore and point loss=$showPointLoss independently', ({showScore, showPointLoss}) => {
+    const chartData: AnalysisChartPoint[] = [
+      {moveNumber: 0, series: 'score', value: 40},
+      {moveNumber: 1, series: 'score', value: 37, color: 'B'},
+      {moveNumber: 2, series: 'score', value: 42, color: 'W'},
+    ];
+    const markup = renderToStaticMarkup(
+      createElement(CommentsPanel, {
+        value: '',
+        onChange: () => {},
+        showAnalysisControls: true,
+        chartData,
+        chartMaxMoveNumber: 2,
+        showScore,
+        showPointLoss,
+        showWinrate: false,
+        showIntensity: false,
+        intensityDisplayLimit: 25,
+        showComments: false,
+        onDisplayChange: () => {},
+      })
+    );
+
+    expect(markup.includes('class="analysis-chart-line score"')).toBe(showScore);
+    expect(markup.includes('class="analysis-chart-point-loss black"')).toBe(showPointLoss);
+    expect(markup.includes('class="analysis-chart-point-loss white"')).toBe(showPointLoss);
+    if (showPointLoss && !showScore) {
+      expect(markup).toContain('W-5</text>');
+      expect(markup).toContain('B-5</text>');
+    }
+  });
+});
 
 function intensity(value: number) {
   return {moveNumber: 0, series: 'intensity' as const, value};

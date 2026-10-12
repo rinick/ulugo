@@ -177,7 +177,7 @@ export function CommentsPanel({
         {showChart ? (
           hasVisibleData ? (
             <AnalysisChart
-              scoreData={scoreData}
+              scoreData={showScore ? scoreData : emptyChartData}
               pointLossData={pointLossData}
               winrateData={winrateData}
               intensityData={intensityData}
