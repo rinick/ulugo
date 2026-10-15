@@ -43,6 +43,7 @@ export function RemoteSgfModal({
   const {t, i18n} = useTranslation();
   const requiresAuth = auth != null;
   const [query, setQuery] = useState(() => localStorage.getItem(storageKey) ?? '');
+  const [loginUsername, setLoginUsername] = useState('');
   const [password, setPassword] = useState('');
   const [savedLogin, setSavedLogin] = useState<RemoteSgfSavedLogin | null>(null);
   const [authenticated, setAuthenticated] = useState(auth == null);
@@ -60,8 +61,8 @@ export function RemoteSgfModal({
   const loadingMoreRef = useRef(false);
   const nextFetchCountRef = useRef(initialFetchCount + fetchCountStep);
   const canUseSavedPassword =
-    savedLogin?.hasPassword === true && savedLogin.username.toLowerCase() === query.trim().toLowerCase();
-  const canLogin = query.trim() !== '' && (password !== '' || canUseSavedPassword);
+    savedLogin?.hasPassword === true && savedLogin.username.toLowerCase() === loginUsername.trim().toLowerCase();
+  const canLogin = loginUsername.trim() !== '' && (password !== '' || canUseSavedPassword);
   const queryEditable = auth == null || auth.queryEditableAfterLogin === true;
 
   const loadQuery = useCallback(
@@ -99,18 +100,20 @@ export function RemoteSgfModal({
   const loadItems = useCallback(() => loadQuery(query.trim()), [loadQuery, query]);
 
   async function login(): Promise<void> {
-    const normalizedQuery = query.trim();
-    if (source.login == null || normalizedQuery === '' || (password === '' && !canUseSavedPassword)) return;
+    const normalizedUsername = loginUsername.trim();
+    if (source.login == null || normalizedUsername === '' || (password === '' && !canUseSavedPassword)) return;
 
     setLoggingIn(true);
     try {
       const result = await source.login(
         password === ''
-          ? {username: normalizedQuery, useSavedPassword: true}
-          : {username: normalizedQuery, password}
+          ? {username: normalizedUsername, useSavedPassword: true}
+          : {username: normalizedUsername, password}
       );
+      const defaultQuery = query.trim() || result.query;
       setPassword('');
-      setQuery(result.query);
+      setLoginUsername(result.query);
+      setQuery(defaultQuery);
       if (result.credentialsSaved === true) {
         setSavedLogin({username: result.query, hasPassword: true});
       } else if (result.credentialsSaved === false) {
@@ -119,7 +122,7 @@ export function RemoteSgfModal({
       }
       setAuthenticated(true);
       submittedQueryRef.current = null;
-      await loadQuery(result.query);
+      await loadQuery(defaultQuery);
     } catch (error) {
       message.error(
         error instanceof Error ? `${auth?.loginErrorMessage ?? ''} ${error.message}` : auth?.loginErrorMessage
@@ -177,7 +180,7 @@ export function RemoteSgfModal({
     void getSavedLogin().then((result) => {
       if (!active) return;
       setSavedLogin(result);
-      if (result != null) setQuery(result.username);
+      if (result != null) setLoginUsername(result.username);
     });
     return () => {
       active = false;
@@ -286,8 +289,8 @@ export function RemoteSgfModal({
               autoFocus
               autoComplete="username"
               placeholder={queryPlaceholder}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              value={loginUsername}
+              onChange={(event) => setLoginUsername(event.target.value)}
             />
           </label>
           <label>
